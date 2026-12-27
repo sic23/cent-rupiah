@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cent ke Rp">
+<title>Cent ke Rupiah</title>
+<style>
+  :root { color-scheme: light dark; --kartu: rgba(128,128,128,.14); }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, system-ui, sans-serif; margin: 0 auto; max-width: 420px;
+         padding: calc(32px + env(safe-area-inset-top)) 20px 32px; }
+  h1 { font-size: 24px; }
+  label { display: block; font-size: 14px; opacity: .7; margin: 18px 0 6px; }
+  input { width: 100%; font-size: 28px; padding: 14px; border: 0; border-radius: 12px;
+          background: var(--kartu); color: inherit; }
+  #kurs { font-size: 18px; }
+  #hasil { font-size: 36px; font-weight: 700; margin: 28px 0 4px; overflow-wrap: anywhere; }
+  #dolar, #info, footer { font-size: 13px; opacity: .65; }
+  button { margin-top: 10px; font-size: 15px; padding: 10px 14px; border: 0; border-radius: 10px;
+           background: var(--kartu); color: inherit; }
+  footer { margin-top: 32px; }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+<h1>USD Cent → Rupiah</h1>
+
+<label for="cent">Jumlah (cent)</label>
+<input id="cent" type="text" inputmode="decimal" placeholder="contoh: 250" autocomplete="off">
+
+<div id="hasil">Rp 0</div>
+<div id="dolar">US$ 0,00</div>
+
+<label for="kurs">Kurs 1 USD (Rp), boleh diubah</label>
+<input id="kurs" type="text" inputmode="numeric">
+<button id="segarkan" type="button">Ambil kurs terbaru</button>
+<p id="info"></p>
+
+<footer><a href="https://www.exchangerate-api.com">Rates By Exchange Rate API</a></footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const CADANGAN = 18427; // kurs cadangan, 24 Des 2026
+
+function simpan(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function baca(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+
+function hitung() {
+  const cent = parseFloat($('cent').value.replace(',', '.')) || 0;
+  const kurs = parseInt($('kurs').value.replace(/\D/g, ''), 10) || 0;
+  const usd = cent / 100;
+  $('hasil').textContent = 'Rp ' + (usd * kurs).toLocaleString('id-ID', { maximumFractionDigits: 2 });
+  $('dolar').textContent = 'US$ ' + usd.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+}
+
+async function ambilKurs() {
+  $('info').textContent = 'Mengambil kurs...';
+  try {
+    const data = await (await fetch('https://open.er-api.com/v6/latest/USD')).json();
+    const kurs = Math.round(data.rates.IDR);
+    if (!kurs) throw new Error('kosong');
+    const tanggal = new Date(data.time_last_update_unix * 1000).toLocaleDateString('id-ID', { dateStyle: 'medium' });
+    $('kurs').value = kurs;
+    $('info').textContent = 'Kurs per ' + tanggal;
+    simpan('kurs', kurs);
+    simpan('tanggal', tanggal);
+  } catch (e) {
+    $('info').textContent = 'Gagal mengambil kurs. Memakai kurs ' + (baca('tanggal') ? 'per ' + baca('tanggal') : 'cadangan');
+  }
+  hitung();
+}
+
+$('kurs').value = baca('kurs') || CADANGAN;
+$('cent').addEventListener('input', hitung);
+$('kurs').addEventListener('input', () => { $('info').textContent = 'Kurs diisi manual'; hitung(); });
+$('segarkan').addEventListener('click', ambilKurs);
+ambilKurs();
+</script>
+</body>
+</html>
